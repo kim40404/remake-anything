@@ -1,0 +1,111 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { analyze } from './analyze.js';
+import { scaffold } from './scaffold.js';
+import { score, compareVideo } from './score.js';
+
+const HELP = `remake-anything — reference video → editable Remotion project → similarity score, until it matches
+
+  remake-anything <video> [-o project]            analyze + scaffold in one go (same as "init")
+  remake-anything analyze <video> [-o dir] [--threshold 0.3]
+  remake-anything scaffold <analysis-dir> [-o project]
+  remake-anything score <reference> <candidate> [-o dir] [--min 85] [--video compare.mp4]
+  remake-anything compare <reference> <candidate> [-o compare.mp4]
+
+Needs ffmpeg + ffprobe on PATH (or FFMPEG_PATH / FFPROBE_PATH).`;
+
+export function parseArgs(argv) {
+  const a = { _: [] };
+  for (let i = 0; i < argv.length; i++) {
+    const x = argv[i];
+    if (x === '-o') { a.out = argv[++i]; continue; }
+    if (x.startsWith('--')) {
+      const k = x.slice(2);
+      const v = argv[i + 1];
+      if (v === undefined || v.startsWith('--')) a[k] = true; else a[k] = argv[++i];
+      continue;
+    }
+    a._.push(x);
+  }
+  return a;
+}
+
+const need = (f) => { if (!f || !fs.existsSync(f)) throw new Error(`file not found: ${f}`); return path.resolve(f); };
+
+function printAnalysis(r) {
+  console.log(`${r.width}×${r.height} · ${r.fps} fps · ${r.duration.toFixed(2)}s · ${r.shots.length} shots${r.bpm ? ` · ~${r.bpm} BPM` : ''}`);
+  for (const s of r.shots) console.log(`  #${String(s.index).padEnd(3)} ${s.start.toFixed(2).padStart(6)}–${s.end.toFixed(2).padEnd(6)} ${String(s.frames).padStart(4)}f  ${s.motionLabel.padEnd(13)} ${s.palette.slice(0, 3).map((p) => p.hex).join(' ')}`);
+}
+
+function printScore(r) {
+  console.log(`\nScore ${r.score}/100  (${Object.entries(r.components).filter(([, v]) => v !== null).map(([k, v]) => `${k} ${Math.round(v * 100)}`).join(' · ')})`);
+  for (const s of r.shots) console.log(`  shot ${String(s.index).padEnd(3)} ${String(s.score).padStart(3)}/100  ${s.start}–${s.end}s`);
+  if (r.advice.length) { console.log('\nFix next:'); for (const x of r.advice) console.log(`  - ${x}`); }
+}
+
+export async function main(argv = process.argv.slice(2)) {
+  const a = parseArgs(argv);
+  let [cmd, x, y] = a._;
+  if (cmd && fs.existsSync(cmd) && !['analyze', 'scaffold', 'score', 'compare', 'init'].includes(cmd)) { x = cmd; cmd = 'init'; }
+  try {
+    switch (cmd) {
+      case 'analyze': {
+        const file = need(x);
+        const out = path.resolve(a.out || `${path.parse(file).name}-analysis`);
+        const r = await analyze(file, { outDir: out, threshold: a.threshold ? Number(a.threshold) : 0.3 });
+        printAnalysis(r);
+        console.log(`\n✔ ${path.join(out, 'analysis.json')}\n✔ ${path.join(out, 'REMAKE.md')}`);
+        return 0;
+      }
+      case 'scaffold': {
+        const dir = path.resolve(x || '.');
+        const an = JSON.parse(fs.readFileSync(path.join(dir, 'analysis.json'), 'utf8'));
+        const out = path.resolve(a.out || 'remake');
+        const files = scaffold(an, dir, out);
+        console.log(`✔ Remotion project with ${an.shots.length} shots: ${out} (${files.length} files)\n  cd ${path.relative(process.cwd(), out) || '.'} && npm install && npm run dev`);
+        return 0;
+      }
+      case 'init': {
+        const file = need(x);
+        const out = path.resolve(a.out || `${path.parse(file).name}-remake`);
+        const anDir = path.join(out, '.analysis');
+        const r = await analyze(file, { outDir: anDir, threshold: a.threshold ? Number(a.threshold) : 0.3 });
+        printAnalysis(r);
+        scaffold(r, anDir, out);
+        fs.copyFileSync(file, path.join(out, 'reference' + path.extname(file)));
+        if (path.extname(file) !== '.mp4') {
+          const pkgFile = path.join(out, 'package.json');
+          fs.writeFileSync(pkgFile, fs.readFileSync(pkgFile, 'utf8').replace('reference.mp4', 'reference' + path.extname(file)));
+        }
+        fs.appendFileSync(path.join(out, '.gitignore'), `reference${path.extname(file)}\n.analysis/\n`);
+        console.log(`\n✔ ${out}\n  cd ${path.relative(process.cwd(), out)} && npm install && npm run dev     (edit shots in src/shots/)\n  npm run loop                                      (render + score)`);
+        return 0;
+      }
+      case 'score': {
+        const ref = need(x), cand = need(y);
+        const out = a.out ? path.resolve(a.out) : null;
+        const r = await score(ref, cand, { outDir: out });
+        printScore(r);
+        if (out) console.log(`\nReport: ${path.join(out, 'score.html')}`);
+        if (a.video) { await compareVideo(ref, cand, path.resolve(typeof a.video === 'string' ? a.video : 'compare.mp4')); console.log(`Side by side: ${path.resolve(typeof a.video === 'string' ? a.video : 'compare.mp4')}`); }
+        const min = a.min ? Number(a.min) : null;
+        return min !== null && r.score < min ? 1 : 0;
+      }
+      case 'compare': {
+        const out = path.resolve(a.out || 'compare.mp4');
+        await compareVideo(need(x), need(y), out);
+        console.log(`✔ ${out}`);
+        return 0;
+      }
+      case undefined: case 'help': case '--help':
+        console.log(HELP);
+        return 0;
+      default:
+        console.error(`unknown command or missing file "${cmd}"\n\n${HELP}`);
+        return 2;
+    }
+  } catch (e) {
+    console.error(`✖ ${e.message}`);
+    return 1;
+  }
+}

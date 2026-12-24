@@ -1,0 +1,12 @@
+{
+  "name": "remake-anything",
+  "version": "0.1.0",
+  "description": "Reference video → editable Remotion project with the same shots, timing and palette → a similarity score that tells your agent what to fix. Loop until it matches.",
+  "type": "module",
+  "bin": { "remake-anything": "bin/remake-anything.js" },
+  "files": ["bin", "src", "skills", "README.md", "LICENSE"],
+  "scripts": { "test": "node --test" },
+  "engines": { "node": ">=18.17" },
+  "keywords": ["remotion", "video", "motion-design", "ffmpeg", "ssim", "claude-code", "agent-skills", "video-analysis", "scene-detection", "remake"],
+  "license": "MIT"
+}
