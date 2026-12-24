@@ -13,4 +13,8 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - uses: FedericoCarboni/setup-ffmpeg@v3
+        if: runner.os != 'macOS'
+      - name: Ensure ffmpeg on macOS
+        if: runner.os == 'macOS'
+        run: command -v ffmpeg || HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install ffmpeg
       - run: npm test
