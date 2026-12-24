@@ -8,7 +8,7 @@ Other tools describe a video. remake-anything closes the loop: it cuts the refer
 Remotion project with the **same timeline, frame counts and palette**, then scores your render against the
 reference, shot by shot, so you (or Claude Code) iterate until it matches.
 
-[![CI](https://github.com/OWNER/remake-anything/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/remake-anything/actions)
+[![CI](https://github.com/kim40404/remake-anything/actions/workflows/ci.yml/badge.svg)](https://github.com/kim40404/remake-anything/actions)
 ![deps](https://img.shields.io/badge/runtime%20deps-0%20(%2B%20ffmpeg)-brightgreen)
 ![license](https://img.shields.io/badge/license-MIT-blue)
 

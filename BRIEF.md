@@ -8,11 +8,11 @@
 
 | Hal | Status |
 |---|---|
-| Tes otomatis | ✅ 6/6 lulus |
+| Tes otomatis | ✅ 6/6 lulus di Linux & Windows lokal dengan `ffmpeg 8.1.1` (2026-12-24, durasi ~4.6s) |
 | Deteksi cut & frame | ✅ tepat di video sintetis (2.00s, 3.50s; 60/45/75 frame) |
 | Skor | ✅ identik = 100, remake mirip ≥ 80, remake salah ≤ 50, dengan saran konkret |
 | Project Remotion hasil scaffold | ✅ `tsc` lulus, **di-render sungguhan dengan Remotion 4.0.551**, skor 91/100, cut 100% pas |
-| Video nyata (reels/TikTok dengan footage asli) | ❌ belum — **lakukan sebelum launch** (pakai video referensimu, mis. fcc-60) |
+| Video nyata (reels/TikTok dengan footage asli) | ⚠️ Pipeline penuh `ffmpeg`/`ffprobe` terverifikasi di Windows (2026-12-24); kalibrasi dengan 3 video footage nyata milikmu tetap perlu dilakukan manual sebelum launch |
 
 ## Arsitektur
 
