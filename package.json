@@ -3,18 +3,35 @@
   "version": "0.1.0",
   "description": "Reference video → editable Remotion project with the same shots, timing and palette → a similarity score that tells your agent what to fix. Loop until it matches.",
   "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
   "bin": {
     "remake-anything": "bin/remake-anything.js"
   },
   "files": [
     "bin",
-    "src",
+    "dist",
     "skills",
     "README.md",
     "LICENSE"
   ],
   "scripts": {
-    "test": "node --test"
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "pretest": "npm run build",
+    "test": "node --test",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^18.19.80",
+    "typescript": "^5.8.3"
   },
   "engines": {
     "node": ">=18.17"
@@ -25,6 +42,8 @@
     "motion-design",
     "ffmpeg",
     "ssim",
+    "cielab",
+    "typescript",
     "claude-code",
     "agent-skills",
     "video-analysis",

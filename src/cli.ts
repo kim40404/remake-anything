@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { analyze } from './analyze.js';
+import { analyze, type VideoAnalysis } from './analyze.js';
 import { scaffold } from './scaffold.js';
-import { score, compareVideo } from './score.js';
+import { score, compareVideo, type SimilarityReport } from './score.js';
 
 const HELP = `remake-anything — reference video → editable Remotion project → similarity score, until it matches
 
@@ -14,8 +14,17 @@ const HELP = `remake-anything — reference video → editable Remotion project 
 
 Needs ffmpeg + ffprobe on PATH (or FFMPEG_PATH / FFPROBE_PATH).`;
 
-export function parseArgs(argv) {
-  const a = { _: [] };
+export interface ParsedArgs {
+  _: string[];
+  out?: string;
+  threshold?: string | boolean;
+  min?: string | boolean;
+  video?: string | boolean;
+  [key: string]: string | boolean | string[] | undefined;
+}
+
+export function parseArgs(argv: readonly string[]): ParsedArgs {
+  const a: ParsedArgs = { _: [] };
   for (let i = 0; i < argv.length; i++) {
     const x = argv[i];
     if (x === '-o') { a.out = argv[++i]; continue; }
@@ -30,20 +39,27 @@ export function parseArgs(argv) {
   return a;
 }
 
-const need = (f) => { if (!f || !fs.existsSync(f)) throw new Error(`file not found: ${f}`); return path.resolve(f); };
+const need = (f: string | undefined): string => {
+  if (!f || !fs.existsSync(f)) throw new Error(`file not found: ${f}`);
+  return path.resolve(f);
+};
 
-function printAnalysis(r) {
+function printAnalysis(r: VideoAnalysis): void {
   console.log(`${r.width}×${r.height} · ${r.fps} fps · ${r.duration.toFixed(2)}s · ${r.shots.length} shots${r.bpm ? ` · ~${r.bpm} BPM` : ''}`);
   for (const s of r.shots) console.log(`  #${String(s.index).padEnd(3)} ${s.start.toFixed(2).padStart(6)}–${s.end.toFixed(2).padEnd(6)} ${String(s.frames).padStart(4)}f  ${s.motionLabel.padEnd(13)} ${s.palette.slice(0, 3).map((p) => p.hex).join(' ')}`);
 }
 
-function printScore(r) {
-  console.log(`\nScore ${r.score}/100  (${Object.entries(r.components).filter(([, v]) => v !== null).map(([k, v]) => `${k} ${Math.round(v * 100)}`).join(' · ')})`);
+function printScore(r: SimilarityReport): void {
+  const compStr = (Object.entries(r.components) as Array<[string, number | null]>)
+    .filter((entry): entry is [string, number] => entry[1] !== null)
+    .map(([k, v]) => `${k} ${Math.round(v * 100)}`)
+    .join(' · ');
+  console.log(`\nScore ${r.score}/100  (${compStr})`);
   for (const s of r.shots) console.log(`  shot ${String(s.index).padEnd(3)} ${String(s.score).padStart(3)}/100  ${s.start}–${s.end}s`);
   if (r.advice.length) { console.log('\nFix next:'); for (const x of r.advice) console.log(`  - ${x}`); }
 }
 
-export async function main(argv = process.argv.slice(2)) {
+export async function main(argv: readonly string[] = process.argv.slice(2)): Promise<number> {
   const a = parseArgs(argv);
   let [cmd, x, y] = a._;
   if (cmd && fs.existsSync(cmd) && !['analyze', 'scaffold', 'score', 'compare', 'init'].includes(cmd)) { x = cmd; cmd = 'init'; }
@@ -51,7 +67,7 @@ export async function main(argv = process.argv.slice(2)) {
     switch (cmd) {
       case 'analyze': {
         const file = need(x);
-        const out = path.resolve(a.out || `${path.parse(file).name}-analysis`);
+        const out = path.resolve(typeof a.out === 'string' ? a.out : `${path.parse(file).name}-analysis`);
         const r = await analyze(file, { outDir: out, threshold: a.threshold ? Number(a.threshold) : 0.3 });
         printAnalysis(r);
         console.log(`\n✔ ${path.join(out, 'analysis.json')}\n✔ ${path.join(out, 'REMAKE.md')}`);
@@ -59,15 +75,15 @@ export async function main(argv = process.argv.slice(2)) {
       }
       case 'scaffold': {
         const dir = path.resolve(x || '.');
-        const an = JSON.parse(fs.readFileSync(path.join(dir, 'analysis.json'), 'utf8'));
-        const out = path.resolve(a.out || 'remake');
+        const an = JSON.parse(fs.readFileSync(path.join(dir, 'analysis.json'), 'utf8')) as VideoAnalysis;
+        const out = path.resolve(typeof a.out === 'string' ? a.out : 'remake');
         const files = scaffold(an, dir, out);
         console.log(`✔ Remotion project with ${an.shots.length} shots: ${out} (${files.length} files)\n  cd ${path.relative(process.cwd(), out) || '.'} && npm install && npm run dev`);
         return 0;
       }
       case 'init': {
         const file = need(x);
-        const out = path.resolve(a.out || `${path.parse(file).name}-remake`);
+        const out = path.resolve(typeof a.out === 'string' ? a.out : `${path.parse(file).name}-remake`);
         const anDir = path.join(out, '.analysis');
         const r = await analyze(file, { outDir: anDir, threshold: a.threshold ? Number(a.threshold) : 0.3 });
         printAnalysis(r);
@@ -83,16 +99,20 @@ export async function main(argv = process.argv.slice(2)) {
       }
       case 'score': {
         const ref = need(x), cand = need(y);
-        const out = a.out ? path.resolve(a.out) : null;
+        const out = typeof a.out === 'string' ? path.resolve(a.out) : null;
         const r = await score(ref, cand, { outDir: out });
         printScore(r);
         if (out) console.log(`\nReport: ${path.join(out, 'score.html')}`);
-        if (a.video) { await compareVideo(ref, cand, path.resolve(typeof a.video === 'string' ? a.video : 'compare.mp4')); console.log(`Side by side: ${path.resolve(typeof a.video === 'string' ? a.video : 'compare.mp4')}`); }
+        if (a.video) {
+          const videoOut = path.resolve(typeof a.video === 'string' ? a.video : 'compare.mp4');
+          await compareVideo(ref, cand, videoOut);
+          console.log(`Side by side: ${videoOut}`);
+        }
         const min = a.min ? Number(a.min) : null;
         return min !== null && r.score < min ? 1 : 0;
       }
       case 'compare': {
-        const out = path.resolve(a.out || 'compare.mp4');
+        const out = path.resolve(typeof a.out === 'string' ? a.out : 'compare.mp4');
         await compareVideo(need(x), need(y), out);
         console.log(`✔ ${out}`);
         return 0;
@@ -104,8 +124,9 @@ export async function main(argv = process.argv.slice(2)) {
         console.error(`unknown command or missing file "${cmd}"\n\n${HELP}`);
         return 2;
     }
-  } catch (e) {
-    console.error(`✖ ${e.message}`);
+  } catch (e: unknown) {
+    const message = e instanceof Error ? e.message : String(e);
+    console.error(`✖ ${message}`);
     return 1;
   }
 }

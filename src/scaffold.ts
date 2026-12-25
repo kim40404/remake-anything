@@ -1,19 +1,38 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import type { MotionLabel, ShotSegment, VideoAnalysis } from './analyze.js';
 
-const pad = (n) => String(n).padStart(2, '0');
+const pad = (n: number): string => String(n).padStart(2, '0');
+
+export interface BrandPalette {
+  background: string;
+  primary: string;
+  accent: string;
+  palette: string[];
+}
+
+export interface ScaffoldOptions {
+  name?: string;
+}
+
+const MOTION_INTENSITY: Record<MotionLabel, number> = {
+  static: 0,
+  'subtle motion': 0.4,
+  moving: 0.8,
+  'fast motion': 1.2,
+};
 
 /** Pick readable brand colours from the reference palette: background, foreground, accent. */
-export function brandFromAnalysis(a) {
+export function brandFromAnalysis(a: Pick<VideoAnalysis, 'shots'>): BrandPalette {
   const all = a.shots.flatMap((s) => s.palette);
-  const byWeight = {};
+  const byWeight: Record<string, number> = {};
   for (const p of all) byWeight[p.hex] = (byWeight[p.hex] || 0) + p.weight;
   const colors = Object.entries(byWeight).sort((x, y) => y[1] - x[1]).map(([hex]) => hex);
   return { background: colors[0] || '#111111', primary: colors[1] || '#ffffff', accent: colors[2] || colors[1] || '#7c9cff', palette: colors.slice(0, 8) };
 }
 
-function shotComponent(s, n) {
-  const intensity = { static: 0, 'subtle motion': 0.4, moving: 0.8, 'fast motion': 1.2 }[s.motionLabel] ?? 0.5;
+function shotComponent(s: ShotSegment, n: number): string {
+  const intensity = MOTION_INTENSITY[s.motionLabel] ?? 0.5;
   return `import React from 'react';
 import { AbsoluteFill, Img, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import { brand } from '../brand';
@@ -54,10 +73,10 @@ export const Shot${pad(n)}: React.FC<{ showReference?: boolean }> = ({ showRefer
 
 /**
  * Write an editable Remotion project whose timeline matches the reference shot for shot.
- * @returns {string[]} files written (relative)
+ * @returns files written (relative)
  */
-export function scaffold(a, analysisDir, outDir, { name = 'remake' } = {}) {
-  const files = {};
+export function scaffold(a: VideoAnalysis, analysisDir: string, outDir: string, { name = 'remake' }: ScaffoldOptions = {}): string[] {
+  const files: Record<string, string> = {};
   const brand = brandFromAnalysis(a);
   const fps = Math.round(a.fps) || 30;
   const shots = a.shots.map((s) => ({ ...s, frames: Math.max(1, Math.round(s.duration * fps)) }));
@@ -109,9 +128,9 @@ export const RemotionRoot: React.FC = () => (
   files['src/Remake.tsx'] = `import React from 'react';
 import { AbsoluteFill, Series } from 'remotion';
 import { SHOTS } from './timeline';
-${shots.map((s, i) => `import { Shot${pad(i + 1)} } from './shots/Shot${pad(i + 1)}';`).join('\n')}
+${shots.map((_, i) => `import { Shot${pad(i + 1)} } from './shots/Shot${pad(i + 1)}';`).join('\n')}
 
-const COMPONENTS = [${shots.map((s, i) => `Shot${pad(i + 1)}`).join(', ')}];
+const COMPONENTS = [${shots.map((_, i) => `Shot${pad(i + 1)}`).join(', ')}];
 
 /** showReference overlays the reference keyframe (onion skin) while you work in Remotion Studio. */
 export const Remake: React.FC<{ showReference?: boolean }> = ({ showReference = false }) => (
@@ -130,8 +149,8 @@ export const Remake: React.FC<{ showReference?: boolean }> = ({ showReference = 
 );
 `;
   shots.forEach((s, i) => { files[`src/shots/Shot${pad(i + 1)}.tsx`] = shotComponent(s, i + 1); });
-  const brief = fs.existsSync(path.join(analysisDir, 'REMAKE.md')) ? fs.readFileSync(path.join(analysisDir, 'REMAKE.md'), 'utf8') : '';
-  files['REMAKE.md'] = brief.replace(/\]\(shots\//g, '](public/reference/');
+  const briefText = fs.existsSync(path.join(analysisDir, 'REMAKE.md')) ? fs.readFileSync(path.join(analysisDir, 'REMAKE.md'), 'utf8') : '';
+  files['REMAKE.md'] = briefText.replace(/\]\(shots\//g, '](public/reference/');
   files['CLAUDE.md'] = `# Remake loop
 
 Goal: make \`out/remake.mp4\` match the reference's structure, timing, colours and energy, with the user's own content.
@@ -158,3 +177,5 @@ Do not copy the reference's footage, logos, text or music. Recreate the look wit
   }
   return Object.keys(files);
 }
+
+export { scaffold as scaffoldRemotionProject };

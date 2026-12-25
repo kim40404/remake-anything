@@ -6,10 +6,11 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { makeVideo } from '../fixtures/make-video.js';
-import { analyze, onsets, estimateBpm } from '../src/analyze.js';
-import { score, cutF1, pearson, compareVideo } from '../src/score.js';
-import { scaffold } from '../src/scaffold.js';
-import { rgbToLab, deltaE, kmeans, hexToRgb } from '../src/color.js';
+import { analyze, onsets, estimateBpm } from '../dist/analyze.js';
+import { score, cutF1, pearson, compareVideo } from '../dist/score.js';
+import { scaffold } from '../dist/scaffold.js';
+import { rgbToLab, deltaE, kmeans, hexToRgb } from '../dist/color.js';
+import * as api from '../dist/index.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const hasFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0;
@@ -21,6 +22,17 @@ if (hasFfmpeg) {
   good = makeVideo(path.join(dir, 'good.mp4'), [{ color: '#e01010', d: 2.05 }, { color: '#1010e0', d: 1.45 }, { color: '#10a010', d: 2.5 }], { boxSpeed: 110 });
   bad = makeVideo(path.join(dir, 'bad.mp4'), [{ color: 'yellow', d: 3 }, { color: 'purple', d: 3 }], { boxSpeed: 0, audio: false });
 }
+
+test('public TypeScript barrel exports canonical and ergonomic API functions', () => {
+  assert.equal(api.analyzeVideo, analyze);
+  assert.equal(api.scaffoldRemotionProject, scaffold);
+  assert.equal(api.scoreVideos, score);
+  assert.equal(api.renderComparisonVideo, compareVideo);
+  assert.equal(typeof api.probe, 'function');
+  assert.equal(typeof api.rgbToLab, 'function');
+  assert.equal(typeof api.deltaE, 'function');
+  assert.deepEqual(api.WEIGHTS, { visual: 35, color: 20, cuts: 20, motion: 10, audio: 10, duration: 5 });
+});
 
 test('colour maths', () => {
   const white = rgbToLab([255, 255, 255]);
