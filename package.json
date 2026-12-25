@@ -1,6 +1,6 @@
 {
   "name": "remake-anything",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Reference video → editable Remotion project with the same shots, timing and palette → a similarity score that tells your agent what to fix. Loop until it matches.",
   "type": "module",
   "main": "./dist/index.js",
