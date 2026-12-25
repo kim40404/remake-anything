@@ -5,6 +5,8 @@
 **Closed-loop perceptual video deconstruction, typed Remotion TSX scaffolding, and 6-axis similarity scoring for autonomous coding agents.**
 
 [![CI](https://github.com/kim40404/remake-anything/actions/workflows/ci.yml/badge.svg)](https://github.com/kim40404/remake-anything/actions/workflows/ci.yml)
+[![npm version](https://img.shields.io/npm/v/remake-anything?color=cb3837&logo=npm)](https://www.npmjs.com/package/remake-anything)
+[![Live Showcase](https://img.shields.io/badge/live%20demo-vercel-000000?logo=vercel)](https://kimsang-agent-suite.vercel.app/#remake-anything)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.8%20(strict)-3178C6?logo=typescript&logoColor=white)
 ![Runtime Dependencies](https://img.shields.io/badge/runtime%20dependencies-0%20(%2B%20ffmpeg)-16a34a)
 ![Node](https://img.shields.io/badge/node-%3E%3D18.17-339933?logo=node.js&logoColor=white)
