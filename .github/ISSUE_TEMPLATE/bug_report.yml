@@ -1,0 +1,66 @@
+name: Bug Report
+description: Report a reproducible bug in video analysis, Remotion TSX scaffolding, perceptual scoring, or loop tooling
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for filing a bug report! Please share stream metadata (`ffprobe`) rather than uploading copyrighted reference videos.
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected Component
+      options:
+        - "CLI: init / analyze (scene cuts, palettes, beats)"
+        - "CLI: scaffold (generated Remotion TSX workspace)"
+        - "CLI: score / compare (6-axis SSIM, CIELAB, Motion, Cut-F1)"
+        - "Programmatic TypeScript API (dist/index.d.ts)"
+        - "Python convergence analyzer (python/remake_convergence.py)"
+        - "Shell loop runner (scripts/remake-loop.sh)"
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Concise description of the bug and the exact error message or unexpected score/output.
+      placeholder: "Running `remake-anything score ref.mp4 out/remake.mp4` failed with..."
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce
+      description: Exact commands or minimal code snippet to trigger the issue.
+      render: bash
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+      description: What did you expect `remake-anything` to output or exit with?
+    validations:
+      required: true
+  - type: input
+    id: env_os
+    attributes:
+      label: Operating System
+      placeholder: "macOS 15.3 / Ubuntu 24.04 / Windows 11"
+    validations:
+      required: true
+  - type: input
+    id: env_versions
+    attributes:
+      label: Node.js, FFmpeg & Python Versions
+      description: Output of `node -v`, `ffmpeg -version | head -n 1`, and (if relevant) `python3 --version`.
+      placeholder: "Node v22.14.0, ffmpeg 7.1, Python 3.12.8"
+    validations:
+      required: true
+  - type: textarea
+    id: stream_meta
+    attributes:
+      label: Reference Video Stream Metadata (Optional)
+      description: Output of `ffprobe -hide_banner reference.mp4` (resolution, pixel format, fps, audio codec).
+      render: text

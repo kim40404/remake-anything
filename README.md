@@ -49,8 +49,37 @@ Fix next:
 
 ---
 
+## In Plain English — What Problem Does This Solve?
+
+### The Real Problem
+
+Suppose you see a 15-second product launch video, SaaS promo, or motion-design reel whose **cut rhythm, pacing, color mood, and visual energy** are spot-on, and you want to build an original, editable **Remotion (React + TypeScript)** version for your own brand.
+
+If you hand a video to an AI coding agent in one shot and say *"recreate this in Remotion"*, it breaks down immediately:
+- **Guessed timing**: Vision models guess timestamps from sparse screenshots, so cuts drift off the music beat within seconds.
+- **Wrong colors & flat motion**: Guessed hex codes look washed out, and animations either sit frozen or move far too aggressively.
+- **Blind iteration**: After generating React code, the AI **cannot objectively see how close its rendered MP4 is to the reference** — forcing a human to manually scrub two video players side by side after every single edit.
+
+### How `remake-anything` Solves It
+
+`remake-anything` replaces blind one-shot prompting with a **deterministic, local feedback loop** powered by `ffmpeg` (zero cloud APIs, zero npm runtime dependencies):
+
+1. **Measure & Scaffold (`remake-anything reference.mp4 -o my-remake`)**: Measures the exact frame of every cut, extracts dominant perceptual color palettes, and detects audio beats — then generates a modular, strict-TypeScript **Remotion** project (`timeline.ts`, `brand.ts`, `Shot01.tsx`…`ShotNN.tsx`) where every shot is already locked to the exact frame budget.
+2. **Render & Grade (`remake-anything score`)**: Compares your rendered candidate MP4 against the reference across **six signal-processing axes** — layout structure (SSIM), perceptual color ($\text{CIELAB }\Delta E$), cut alignment, motion energy, audio sync, and duration — producing a **0–100 score**, side-by-side frame diffs (`score.html`), and plain-English fix instructions naming the exact shot to edit next.
+
+### How the Agent Loop Reaches 90+/100
+
+Because the generated Remotion scaffold starts with exact cut frame counts and extracted palettes out of the box, **iteration 1 typically scores 80–91/100 before a single edit**. From there, you or a coding agent (Claude Code, Cursor, Codex) climb smoothly to **90+/100**:
+
+1. **Render & Score**: Run `npm run loop` (or [`scripts/remake-loop.sh`](./scripts/remake-loop.sh)) to render `out/remake.mp4` and evaluate `out/score/score.json`.
+2. **Refine the Weakest Shot**: Read the prioritized `advice` list (e.g., *"Shot 3: add more movement; ΔE 14"*), compare `public/reference/shot-03.png` with your candidate frame, and refine `src/shots/Shot03.tsx` while leaving `src/timeline.ts` untouched.
+3. **Verify Convergence**: Track multi-iteration progress with [`python/remake_convergence.py`](./python/remake_convergence.py) — flagging any stalled shots or regressing axes and plotting `convergence.svg` — until `score --min 90` exits `0` and emits a side-by-side `compare.mp4`.
+
+---
+
 ## Table of Contents
 
+- [In Plain English — What Problem Does This Solve?](#in-plain-english--what-problem-does-this-solve)
 - [Before vs. After](#before-vs-after)
 - [System Architecture](#system-architecture)
 - [Mathematical & Perceptual Scoring Model](#mathematical--perceptual-scoring-model)
@@ -294,7 +323,47 @@ const dE = deltaE(rgbToLab([252, 0, 0]), rgbToLab([224, 16, 16]));
 
 ## CI & Headless Agent Loop Integration
 
-### Autonomous Headless Agent Convergence Script
+### Turnkey Shell Loop Runner (`scripts/remake-loop.sh`)
+
+Use [`scripts/remake-loop.sh`](./scripts/remake-loop.sh) to automate `npm run render` → `remake-anything score` → `remake_convergence.py` tracking up to `--max-iters` until `--min` similarity is reached:
+
+```bash
+npx remake-anything ./reference.mp4 -o ./my-remake
+(cd ./my-remake && npm install)
+
+bash ./scripts/remake-loop.sh \
+  --project ./my-remake \
+  --ref reference.mp4 \
+  --min 90 \
+  --max-iters 6 \
+  --compare \
+  --agent-cmd 'claude -p "Read CLAUDE.md, out/convergence/convergence.md, and latest score.json; refine the lowest-scoring src/shots/ShotNN.tsx without changing src/timeline.ts."'
+```
+
+Each iteration snapshots `score-iter-NN/score.json`, appends to `out/convergence/history.jsonl`, updates `out/convergence/convergence.md` + `out/convergence/convergence.svg`, and renders `out/compare.mp4` automatically as soon as the score crosses `--min`.
+
+### Multi-Iteration Convergence Tracker & SVG Plotter (`python/remake_convergence.py`)
+
+[`python/remake_convergence.py`](./python/remake_convergence.py) is a zero-dependency, type-annotated Python 3.9+ analyzer that tracks `score.json` snapshots across iterations, alerts on **stalled shots** or **regressing perceptual axes** (`SSIM` vs. `CIELAB ΔE` vs. `Motion`), and generates a standalone dark-mode **`convergence.svg`** curve plus a Markdown summary:
+
+```bash
+# Append a new iteration's score.json to JSONL history and regenerate SVG + Markdown reports
+python python/remake_convergence.py \
+  --history out/convergence/history.jsonl \
+  --append out/score/score.json \
+  --label iter-3 \
+  --target 90 \
+  --svg out/convergence/convergence.svg \
+  --markdown out/convergence/convergence.md
+
+# Or analyze multiple standalone score.json snapshots directly
+python python/remake_convergence.py iter1/score.json iter2/score.json iter3/score.json --svg convergence.svg
+
+# Run built-in zero-dependency self-test
+python python/remake_convergence.py --self-test
+```
+
+### Custom Autonomous Headless Agent Convergence Script
 
 Combine `remake-anything score --min 85` with Claude Code (or any CLI coding agent) to iterate automatically until the perceptual quality bar is met:
 
@@ -354,8 +423,9 @@ Use `remake-anything score --min` in CI to ensure edits to shared Remotion compo
 git clone https://github.com/kim40404/remake-anything.git
 cd remake-anything
 npm install
-npm run typecheck      # tsc --noEmit (strict TypeScript 5.8+)
-npm test               # builds dist/ + synthesizes test MP4s via ffmpeg + runs full test suite
+npm run typecheck                             # tsc --noEmit (strict TypeScript 5.8+)
+npm test                                      # builds dist/ + synthesizes test MP4s via ffmpeg + runs full test suite
+python python/remake_convergence.py --self-test  # verifies multi-iteration history, stall/regression detection & SVG output
 ```
 
 The automated test suite ([`test/remake.test.js`](./test/remake.test.js)) synthesizes multi-shot H.264 + AAC test fixtures on the fly with `ffmpeg` and verifies:

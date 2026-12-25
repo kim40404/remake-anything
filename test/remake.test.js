@@ -14,7 +14,12 @@ import * as api from '../dist/index.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const hasFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0;
+const pythonBin = ['python', 'python3'].find((cmd) => {
+  const res = spawnSync(cmd, ['--version'], { encoding: 'utf8' });
+  return !res.error && res.status === 0 && /Python 3\./i.test(`${res.stdout ?? ''}${res.stderr ?? ''}`);
+}) ?? null;
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'remake-test-'));
+test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 const REF = [{ color: 'red', d: 2 }, { color: 'blue', d: 1.5 }, { color: 'green', d: 2.5 }];
 let ref, good, bad;
 if (hasFfmpeg) {
@@ -132,4 +137,33 @@ test('CLI: init, score with --min exit code', { skip: !hasFfmpeg && 'ffmpeg not 
   assert.equal(spawnSync(process.execPath, [bin, 'score', ref, bad, '--min', '85'], { encoding: 'utf8' }).status, 1);
   assert.equal(spawnSync(process.execPath, [bin, 'score', ref, good, '--min', '80'], { encoding: 'utf8' }).status, 0);
   assert.equal(spawnSync(process.execPath, [bin, 'analyze', 'nope.mp4'], { encoding: 'utf8' }).status, 1);
+});
+
+test('python convergence tracker passes --self-test and renders SVG + Markdown history', { skip: !pythonBin && 'python 3.9+ not installed' }, () => {
+  const script = path.join(ROOT, 'python', 'remake_convergence.py');
+  const selfTest = spawnSync(pythonBin, [script, '--self-test'], { encoding: 'utf8' });
+  assert.equal(selfTest.status, 0, selfTest.stderr || selfTest.stdout);
+  assert.match(selfTest.stdout, /SELF-TEST OK/);
+
+  const convDir = path.join(dir, 'convergence');
+  const hist = path.join(convDir, 'history.jsonl');
+  const svg = path.join(convDir, 'convergence.svg');
+  const md = path.join(convDir, 'convergence.md');
+  const s1 = path.join(dir, 'iter-1-score.json');
+  const s2 = path.join(dir, 'iter-2-score.json');
+  fs.writeFileSync(s1, JSON.stringify({
+    score: 74,
+    components: { visual: 0.82, color: 0.8, cuts: 1, motion: 0.42, audio: null, duration: 1 },
+    shots: [{ index: 1, start: 0, end: 2, score: 74, visual: 0.82, color: 0.8, deltaE: 10, motion: 0.42, tips: [] }],
+  }));
+  fs.writeFileSync(s2, JSON.stringify({
+    score: 92,
+    components: { visual: 0.94, color: 0.92, cuts: 1, motion: 0.86, audio: null, duration: 1 },
+    shots: [{ index: 1, start: 0, end: 2, score: 92, visual: 0.94, color: 0.92, deltaE: 4, motion: 0.86, tips: [] }],
+  }));
+  assert.equal(spawnSync(pythonBin, [script, '--history', hist, '--append', s1, '--label', 'iter-1'], { encoding: 'utf8' }).status, 0);
+  const res = spawnSync(pythonBin, [script, '--history', hist, '--append', s2, '--label', 'iter-2', '--target', '90', '--svg', svg, '--markdown', md], { encoding: 'utf8' });
+  assert.equal(res.status, 0, res.stderr || res.stdout);
+  assert.match(fs.readFileSync(svg, 'utf8'), /<svg[\s\S]*<polyline/);
+  assert.match(fs.readFileSync(md, 'utf8'), /CONVERGED \(>= 90\)/);
 });

@@ -1,0 +1,43 @@
+name: Feature Request
+description: Propose an enhancement to perceptual scoring, scene analysis, Remotion codegen, or agent loop tooling
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem or limitation are you trying to solve?
+      description: Describe the real-world video reconstruction or agent iteration workflow that is currently difficult.
+      placeholder: "When remaking videos with cross-dissolves instead of hard cuts..."
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Sketch the desired CLI flag, `score.json` field, TypeScript API, or convergence report output.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Primary Area
+      options:
+        - "Scene & Audio Signal Analysis (src/analyze.ts)"
+        - "Perceptual Similarity Scoring & Advice (src/score.ts)"
+        - "Remotion TSX Scaffolding / Output Targets (src/scaffold.ts)"
+        - "Agent Loop Automation & Convergence Analytics (python/ & scripts/)"
+        - "Documentation & Agent Skills (SKILL.md / README.md)"
+    validations:
+      required: true
+  - type: checkboxes
+    id: invariants
+    attributes:
+      label: Architectural Alignment
+      options:
+        - label: This feature can be implemented without adding npm runtime dependencies (using local `ffmpeg`/`ffprobe` + strict TypeScript or stdlib Python).
+  - type: textarea
+    id: context
+    attributes:
+      label: Alternatives Considered & Additional Context
+      description: Any relevant FFmpeg filters, papers, formulas, or examples.
