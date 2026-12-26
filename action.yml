@@ -1,0 +1,46 @@
+name: "Remake-Anything — Perceptual Video Similarity CI Gate"
+author: "Kimsang Silalahi"
+description: "Score candidate video renders against a reference video across 6 perceptual axes (SSIM, CIELAB ΔE, Cut F1, Motion, Audio, Duration) in CI."
+branding:
+  icon: "film"
+  color: "red"
+
+inputs:
+  reference:
+    description: "Path to the original reference video file (.mp4, .mov, .webm)."
+    required: true
+  candidate:
+    description: "Path to the rendered candidate video file to evaluate."
+    required: true
+  min-score:
+    description: "Minimum passing composite similarity score from 0 to 100."
+    required: false
+    default: "85"
+  out-dir:
+    description: "Directory where score.json, score.html, and side-by-side frame diffs will be written."
+    required: false
+    default: "remake-score"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Ensure ffmpeg is installed
+      shell: bash
+      run: |
+        if ! command -v ffmpeg >/dev/null 2>&1; then
+          if [[ "${RUNNER_OS:-}" == "Linux" ]]; then
+            sudo apt-get update && sudo apt-get install -y ffmpeg
+          elif [[ "${RUNNER_OS:-}" == "macOS" ]]; then
+            HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install ffmpeg
+          elif [[ "${RUNNER_OS:-}" == "Windows" ]]; then
+            choco install ffmpeg -y --no-progress
+          else
+            echo "::error::ffmpeg is required on PATH."
+            exit 1
+          fi
+        fi
+
+    - name: Run 6-axis perceptual similarity score gate
+      shell: bash
+      run: |
+        npx --yes remake-anything score "${{ inputs.reference }}" "${{ inputs.candidate }}" --min "${{ inputs.min-score }}" -o "${{ inputs.out-dir }}"

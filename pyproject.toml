@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "remake-anything-convergence"
+version = "0.1.2"
+description = "Zero-dependency multi-iteration convergence analyzer and standalone SVG plotter for remake-anything."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [
+  { name = "Kimsang Silalahi" }
+]
+keywords = ["remotion", "video", "ssim", "cielab", "convergence", "motion-design"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Multimedia :: Video",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://kimsang-agent-suite.vercel.app/#remake-anything"
+Repository = "https://github.com/kim40404/remake-anything"
+Issues = "https://github.com/kim40404/remake-anything/issues"
+
+[project.scripts]
+remake-convergence = "remake_convergence:main"
+
+[tool.setuptools]
+py-modules = ["remake_convergence"]
+
+[tool.setuptools.package-dir]
+"" = "python"

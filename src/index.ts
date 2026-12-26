@@ -83,3 +83,25 @@ export {
   main,
   type ParsedArgs,
 } from './cli.js';
+
+export {
+  runWizard,
+  wizard,
+  type WizardChoice,
+  type WizardOptions,
+} from './wizard.js';
+
+export {
+  MCP_SERVER_INFO,
+  SUPPORTED_MCP_PROTOCOL_VERSIONS,
+  MCP_TOOLS,
+  handleMcpMessage,
+  startMcpServer,
+  type McpToolDefinition,
+  type McpServerOptions,
+  type JsonRpcId,
+  type JsonRpcRequest,
+  type JsonRpcSuccessResponse,
+  type JsonRpcErrorResponse,
+  type JsonRpcResponse,
+} from './mcp-server.js';

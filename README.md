@@ -5,6 +5,7 @@
 **Closed-loop perceptual video deconstruction, typed Remotion TSX scaffolding, and 6-axis similarity scoring for autonomous coding agents.**
 
 [![CI](https://github.com/kim40404/remake-anything/actions/workflows/ci.yml/badge.svg)](https://github.com/kim40404/remake-anything/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/kim40404/remake-anything/badge)](https://scorecard.dev/viewer/?uri=github.com/kim40404/remake-anything)
 [![npm version](https://img.shields.io/npm/v/remake-anything?color=cb3837&logo=npm)](https://www.npmjs.com/package/remake-anything)
 [![Live Showcase](https://img.shields.io/badge/live%20demo-vercel-000000?logo=vercel)](https://kimsang-agent-suite.vercel.app/#remake-anything)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.8%20(strict)-3178C6?logo=typescript&logoColor=white)
@@ -79,9 +80,66 @@ Because the generated Remotion scaffold starts with exact cut frame counts and e
 
 ---
 
+## Zero-Code Quickstart (For Prompt Engineers, Vibe Coders & Beginners)
+
+You do not need to memorize CLI flags or write shell scripts to use `remake-anything`. Pick whichever zero-code path fits how you work:
+
+### 1. Copy-Paste 1 Prompt (Claude Code / Cursor / Windsurf / Codex)
+
+Drop a `reference.mp4` into your folder and paste this single prompt into your coding agent:
+
+```text
+Use `npx -y remake-anything ./reference.mp4 -o ./my-remake` to analyze the reference video's scene cuts, CIELAB color palettes, and audio beats and scaffold an editable Remotion TSX project. Install dependencies in `./my-remake`, replace the placeholder brand copy in `src/brand.ts` with our product story, and run `npm run loop` repeatedly — editing only the lowest-scoring `src/shots/ShotNN.tsx` files while keeping `src/timeline.ts` frame counts intact — until the 6-axis perceptual similarity score reaches >= 90/100.
+```
+
+### 2. 1-Line Chat Plugin (Built-in Stdio MCP Server)
+
+Give Claude Code, Claude Desktop, or Cursor native tools (`remake_anything_analyze_video`, `remake_anything_scaffold_project`, and `remake_anything_score_videos`) with zero extra dependencies:
+
+```bash
+claude mcp add remake-anything -- npx -y remake-anything mcp
+```
+
+Or add this to your **Claude Desktop** (`claude_desktop_config.json`) or **Cursor** (`.cursor/mcp.json`) config:
+
+```json
+{
+  "mcpServers": {
+    "remake-anything": {
+      "command": "npx",
+      "args": ["-y", "remake-anything", "mcp"]
+    }
+  }
+}
+```
+
+### 3. Interactive Guided Wizard
+
+Prefer a step-by-step terminal menu? Run `remake-anything` with no flags (or `wizard`) and follow the plain-English prompts to scaffold a Remotion project, extract a scene/palette/beat brief, or score a candidate render:
+
+```bash
+npx remake-anything wizard
+# (or simply `npx remake-anything` inside any interactive terminal)
+```
+
+### 4. 3-Line GitHub Action (CI Video Regression Gate)
+
+Gate pull requests in CI so Remotion animation tweaks never accidentally break cut sync, palette fidelity, or layout SSIM:
+
+```yaml
+- uses: kim40404/remake-anything@v0.1.2
+  with:
+    reference: fixtures/reference.mp4
+    candidate: out/remake.mp4
+    min-score: "85"
+```
+
+---
+
 ## Table of Contents
 
 - [In Plain English — What Problem Does This Solve?](#in-plain-english--what-problem-does-this-solve)
+- [Zero-Code Quickstart (For Prompt Engineers, Vibe Coders & Beginners)](#zero-code-quickstart-for-prompt-engineers-vibe-coders--beginners)
 - [Before vs. After](#before-vs-after)
 - [System Architecture](#system-architecture)
 - [Mathematical & Perceptual Scoring Model](#mathematical--perceptual-scoring-model)
@@ -238,6 +296,12 @@ remake-anything score <reference> <candidate> [-o <report-dir>] [--min <0..100>]
 
 # 5. Render a synchronized 30fps side-by-side comparison MP4 (reference left, candidate right)
 remake-anything compare <reference> <candidate> [-o <compare.mp4>]
+
+# 6. Launch the interactive guided menu (also auto-launches when invoked with 0 args in a TTY)
+remake-anything wizard
+
+# 7. Start the zero-dependency JSON-RPC 2.0 stdio Model Context Protocol (MCP) server
+remake-anything mcp
 ```
 
 ### Flags & Exit Codes
@@ -320,6 +384,8 @@ const dE = deltaE(rgbToLab([252, 0, 0]), rgbToLab([224, 16, 16]));
 | `ssimSeries`, `cutF1`, `pearson`, `renderScoreHtml`, `WEIGHTS` | `score` | Per-frame luma SSIM runner, tolerance-window cut F1 matcher, Pearson correlation, and dark-mode HTML report builder. |
 | `rgbToLab`, `deltaE`, `kmeans`, `meanLab`, `luma`, `toHex`, `hexToRgb` | `color` | Linearized sRGB → CIELAB transforms, $\Delta E^*_{ab}$, Rec. 709 luma, and deterministic k-means++ clustering. |
 | `probe`, `rgbFrames`, `audioEnvelope`, `extractFrame`, `exec` | `ff` | Low-level `ffprobe` stream metadata (`VideoMetadata`) and raw RGB24 / PCM `s16le` buffer decoders. |
+| `runWizard` / `wizard` | `wizard` | Zero-dependency interactive guided menu (`node:readline/promises`) supporting live TTYs and piped `stdin`. |
+| `startMcpServer`, `handleMcpMessage`, `MCP_TOOLS` | `mcp-server` | Built-in newline-delimited JSON-RPC 2.0 stdio MCP server exposing analyze, scaffold, and 6-axis score tools. |
 
 ---
 
@@ -399,13 +465,19 @@ This repository ships an agent skill definition at [`skills/remake-anything/SKIL
 
 ### GitHub Actions Regression Gate
 
-Use `remake-anything score --min` in CI to ensure edits to shared Remotion components never regress timing, cut F1, or brand palette fidelity:
+Use the official composite action `kim40404/remake-anything@v0.1.2` (or `remake-anything score --min` directly) in CI to ensure edits to shared Remotion components never regress timing, cut F1, or brand palette fidelity:
 
 ```yaml
-- name: Render & Gate Perceptual Similarity
-  run: |
-    npm run render
-    npx remake-anything score fixtures/reference.mp4 out/remake.mp4 -o out/score --min 85 --video out/compare.mp4
+- name: Render Remotion Candidate
+  run: npm run render
+
+- name: Gate 6-Axis Perceptual Similarity
+  uses: kim40404/remake-anything@v0.1.2
+  with:
+    reference: fixtures/reference.mp4
+    candidate: out/remake.mp4
+    min-score: "85"
+    out-dir: out/score
 ```
 
 ---

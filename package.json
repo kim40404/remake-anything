@@ -1,6 +1,6 @@
 {
   "name": "remake-anything",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Reference video → editable Remotion project with the same shots, timing and palette → a similarity score that tells your agent what to fix. Loop until it matches.",
   "type": "module",
   "main": "./dist/index.js",
@@ -21,6 +21,7 @@
     "python",
     "scripts",
     "skills",
+    "server.json",
     "README.md",
     "LICENSE"
   ],
@@ -58,7 +59,7 @@
     "type": "git",
     "url": "git+https://github.com/kim40404/remake-anything.git"
   },
-  "homepage": "https://github.com/kim40404/remake-anything#readme",
+  "homepage": "https://kimsang-agent-suite.vercel.app/#remake-anything",
   "bugs": {
     "url": "https://github.com/kim40404/remake-anything/issues"
   }

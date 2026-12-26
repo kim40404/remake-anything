@@ -150,7 +150,7 @@ export async function analyze(file: string, { outDir, threshold = 0.3, sampleFps
   const result: VideoAnalysis = {
     source: path.basename(file), ...info, cuts, shots, beats, bpm,
     cutsOnBeat: beats.length ? cuts.filter((c) => beats.some((b) => Math.abs(b - c) <= 0.08)).length : 0,
-    generator: 'remake-anything@0.1.0',
+    generator: 'remake-anything@0.1.2',
   };
   if (outDir) {
     fs.writeFileSync(path.join(outDir, 'analysis.json'), JSON.stringify(result, null, 2) + '\n');

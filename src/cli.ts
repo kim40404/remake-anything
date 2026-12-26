@@ -3,10 +3,14 @@ import path from 'node:path';
 import { analyze, type VideoAnalysis } from './analyze.js';
 import { scaffold } from './scaffold.js';
 import { score, compareVideo, type SimilarityReport } from './score.js';
+import { runWizard } from './wizard.js';
+import { startMcpServer } from './mcp-server.js';
 
 const HELP = `remake-anything — reference video → editable Remotion project → similarity score, until it matches
 
   remake-anything <video> [-o project]            analyze + scaffold in one go (same as "init")
+  remake-anything wizard                          interactive guided wizard (auto-runs on 0 args in TTY)
+  remake-anything mcp                             start built-in stdio Model Context Protocol (MCP) server
   remake-anything analyze <video> [-o dir] [--threshold 0.3]
   remake-anything scaffold <analysis-dir> [-o project]
   remake-anything score <reference> <candidate> [-o dir] [--min 85] [--video compare.mp4]
@@ -60,11 +64,34 @@ function printScore(r: SimilarityReport): void {
 }
 
 export async function main(argv: readonly string[] = process.argv.slice(2)): Promise<number> {
+  if (argv.length === 0 && Boolean(process.stdin.isTTY && process.stdout.isTTY)) {
+    return runWizard();
+  }
   const a = parseArgs(argv);
   let [cmd, x, y] = a._;
-  if (cmd && fs.existsSync(cmd) && !['analyze', 'scaffold', 'score', 'compare', 'init'].includes(cmd)) { x = cmd; cmd = 'init'; }
+  if (
+    cmd &&
+    fs.existsSync(cmd) &&
+    !['analyze', 'scaffold', 'score', 'compare', 'init', 'wizard', 'mcp', 'help'].includes(cmd)
+  ) {
+    x = cmd;
+    cmd = 'init';
+  }
   try {
     switch (cmd) {
+      case 'wizard':
+        return await runWizard();
+      case 'mcp': {
+        const origLog = console.log;
+        console.log = (...args: unknown[]) => {
+          console.error(...args);
+        };
+        try {
+          return await startMcpServer();
+        } finally {
+          console.log = origLog;
+        }
+      }
       case 'analyze': {
         const file = need(x);
         const out = path.resolve(typeof a.out === 'string' ? a.out : `${path.parse(file).name}-analysis`);
