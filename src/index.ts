@@ -55,6 +55,7 @@ export {
   scaffoldRemotionProject,
   type BrandPalette,
   type ScaffoldOptions,
+  type ScaffoldTarget,
 } from './scaffold.js';
 
 export {

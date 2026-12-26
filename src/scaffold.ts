@@ -11,8 +11,11 @@ export interface BrandPalette {
   palette: string[];
 }
 
+export type ScaffoldTarget = 'remotion' | 'hyperframes';
+
 export interface ScaffoldOptions {
   name?: string;
+  target?: ScaffoldTarget;
 }
 
 const MOTION_INTENSITY: Record<MotionLabel, number> = {
@@ -71,16 +74,57 @@ export const Shot${pad(n)}: React.FC<{ showReference?: boolean }> = ({ showRefer
 `;
 }
 
+type TimedShot = ShotSegment & { frames: number; startFrame: number };
+
+function hyperframesHtml(a: VideoAnalysis, shots: TimedShot[], fps: number, brand: BrandPalette, total: number, name: string): string {
+  const vars = brand.palette.map((hex, i) => `    --palette-${i + 1}: ${hex};`).join('\n');
+  const sections = shots.map((s) => `  <section class="shot" data-shot="${s.index}" data-start-frame="${s.startFrame}" data-duration-frames="${s.frames}" data-start="${(s.startFrame / fps).toFixed(6)}" data-duration="${(s.frames / fps).toFixed(6)}" data-motion="${s.motionLabel}" style="--shot-bg: ${s.palette[0]?.hex || brand.background}; --shot-fg: ${s.palette[1]?.hex || brand.primary}"><h2>Shot ${s.index}</h2></section>`).join('\n');
+  const timeline = shots.map((s) => `  tl.set('[data-shot="${s.index}"]', { autoAlpha: 1 }, ${(s.startFrame / fps).toFixed(6)}).fromTo('[data-shot="${s.index}"]', { x: ${Math.round((MOTION_INTENSITY[s.motionLabel] ?? 0.5) * 40)} }, { x: 0, duration: ${(s.frames / fps).toFixed(6)}, ease: 'none' }, ${(s.startFrame / fps).toFixed(6)}).set('[data-shot="${s.index}"]', { autoAlpha: 0 }, ${((s.startFrame + s.frames) / fps).toFixed(6)});`).join('\n');
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=${a.width}, initial-scale=1">
+<title>${name.replace(/[<>&"]/g, '')}</title><style>
+  :root { --background: ${brand.background}; --primary: ${brand.primary}; --accent: ${brand.accent};
+${vars} }
+  body { margin: 0; background: var(--background); color: var(--primary); font-family: Inter, system-ui, sans-serif; }
+  main { position: relative; width: ${a.width}px; height: ${a.height}px; overflow: hidden; }
+  .shot { position: absolute; inset: 0; display: grid; place-items: center; background: var(--shot-bg); color: var(--shot-fg); opacity: 0; visibility: hidden; }</style></head><body>
+<main data-fps="${fps}" data-total-frames="${total}" data-duration="${(total / fps).toFixed(6)}">
+${sections}</main>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<script>const tl = gsap.timeline({ paused: true });
+${timeline}
+window.__hyperframes = { fps: ${fps}, totalFrames: ${total}, timeline: tl };</script>
+</body></html>
+`;
+}
+
+function writeFiles(outDir: string, files: Record<string, string>): string[] {
+  for (const [rel, content] of Object.entries(files)) {
+    const p = path.join(outDir, rel);
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    fs.writeFileSync(p, content);
+  }
+  return Object.keys(files);
+}
+
 /**
- * Write an editable Remotion project whose timeline matches the reference shot for shot.
+ * Write an editable project whose timeline matches the reference shot for shot.
  * @returns files written (relative)
  */
-export function scaffold(a: VideoAnalysis, analysisDir: string, outDir: string, { name = 'remake' }: ScaffoldOptions = {}): string[] {
+export function scaffold(a: VideoAnalysis, analysisDir: string, outDir: string, { name = 'remake', target = 'remotion' }: ScaffoldOptions = {}): string[] {
   const files: Record<string, string> = {};
   const brand = brandFromAnalysis(a);
   const fps = Math.round(a.fps) || 30;
   const shots = a.shots.map((s) => ({ ...s, frames: Math.max(1, Math.round(s.duration * fps)) }));
   const total = shots.reduce((n, s) => n + s.frames, 0);
+  if (target === 'hyperframes') {
+    let startFrame = 0;
+    const timed = shots.map((s) => { const t = { ...s, startFrame }; startFrame += s.frames; return t; });
+    files['index.html'] = hyperframesHtml(a, timed, fps, brand, total, name);
+    files['.gitignore'] = 'out/\n';
+    return writeFiles(outDir, files);
+  }
 
   files['package.json'] = JSON.stringify({
     name, private: true, type: 'module',
@@ -164,18 +208,14 @@ Do not copy the reference's footage, logos, text or music. Recreate the look wit
 `;
   files['.gitignore'] = 'node_modules/\nout/\n';
 
-  for (const [rel, content] of Object.entries(files)) {
-    const p = path.join(outDir, rel);
-    fs.mkdirSync(path.dirname(p), { recursive: true });
-    fs.writeFileSync(p, content);
-  }
+  const written = writeFiles(outDir, files);
   fs.mkdirSync(path.join(outDir, 'public', 'reference'), { recursive: true });
   for (const s of a.shots) {
     if (!s.keyframe) continue;
     const src = path.join(analysisDir, s.keyframe);
     if (fs.existsSync(src)) fs.copyFileSync(src, path.join(outDir, 'public', 'reference', path.basename(s.keyframe)));
   }
-  return Object.keys(files);
+  return written;
 }
 
 export { scaffold as scaffoldRemotionProject };

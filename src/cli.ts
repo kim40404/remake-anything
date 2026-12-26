@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { analyze, type VideoAnalysis } from './analyze.js';
-import { scaffold } from './scaffold.js';
+import { scaffold, type ScaffoldTarget } from './scaffold.js';
 import { score, compareVideo, type SimilarityReport } from './score.js';
 import { runWizard } from './wizard.js';
 import { startMcpServer } from './mcp-server.js';
@@ -12,7 +12,7 @@ const HELP = `remake-anything — reference video → editable Remotion project 
   remake-anything wizard                          interactive guided wizard (auto-runs on 0 args in TTY)
   remake-anything mcp                             start built-in stdio Model Context Protocol (MCP) server
   remake-anything analyze <video> [-o dir] [--threshold 0.3]
-  remake-anything scaffold <analysis-dir> [-o project]
+  remake-anything scaffold <analysis-dir> [-o project] [--target remotion|hyperframes]
   remake-anything score <reference> <candidate> [-o dir] [--min 85] [--video compare.mp4]
   remake-anything compare <reference> <candidate> [-o compare.mp4]
 
@@ -42,6 +42,12 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
   }
   return a;
 }
+
+const targetOf = (v: string | boolean | undefined): ScaffoldTarget => {
+  if (v === undefined || v === 'remotion') return 'remotion';
+  if (v === 'hyperframes') return 'hyperframes';
+  throw new Error(`unknown --target "${String(v)}" (use remotion or hyperframes)`);
+};
 
 const need = (f: string | undefined): string => {
   if (!f || !fs.existsSync(f)) throw new Error(`file not found: ${f}`);
@@ -104,8 +110,9 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
         const dir = path.resolve(x || '.');
         const an = JSON.parse(fs.readFileSync(path.join(dir, 'analysis.json'), 'utf8')) as VideoAnalysis;
         const out = path.resolve(typeof a.out === 'string' ? a.out : 'remake');
-        const files = scaffold(an, dir, out);
-        console.log(`✔ Remotion project with ${an.shots.length} shots: ${out} (${files.length} files)\n  cd ${path.relative(process.cwd(), out) || '.'} && npm install && npm run dev`);
+        const target = targetOf(a.target);
+        const files = scaffold(an, dir, out, { target });
+        console.log(`✔ ${target === 'hyperframes' ? 'HyperFrames' : 'Remotion'} project with ${an.shots.length} shots: ${out} (${files.length} files)` + (target === 'hyperframes' ? `\n  open ${path.join(out, 'index.html')}` : `\n  cd ${path.relative(process.cwd(), out) || '.'} && npm install && npm run dev`));
         return 0;
       }
       case 'init': {
@@ -114,14 +121,15 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
         const anDir = path.join(out, '.analysis');
         const r = await analyze(file, { outDir: anDir, threshold: a.threshold ? Number(a.threshold) : 0.3 });
         printAnalysis(r);
-        scaffold(r, anDir, out);
+        const target = targetOf(a.target);
+        scaffold(r, anDir, out, { target });
         fs.copyFileSync(file, path.join(out, 'reference' + path.extname(file)));
-        if (path.extname(file) !== '.mp4') {
+        if (target === 'remotion' && path.extname(file) !== '.mp4') {
           const pkgFile = path.join(out, 'package.json');
           fs.writeFileSync(pkgFile, fs.readFileSync(pkgFile, 'utf8').replace('reference.mp4', 'reference' + path.extname(file)));
         }
         fs.appendFileSync(path.join(out, '.gitignore'), `reference${path.extname(file)}\n.analysis/\n`);
-        console.log(`\n✔ ${out}\n  cd ${path.relative(process.cwd(), out)} && npm install && npm run dev     (edit shots in src/shots/)\n  npm run loop                                      (render + score)`);
+        console.log(target === 'hyperframes' ? `\n✔ ${out}\n  open ${path.join(out, 'index.html')}     (edit the shot sections in index.html)` : `\n✔ ${out}\n  cd ${path.relative(process.cwd(), out)} && npm install && npm run dev     (edit shots in src/shots/)\n  npm run loop                                      (render + score)`);
         return 0;
       }
       case 'score': {

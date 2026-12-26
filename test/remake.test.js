@@ -167,3 +167,21 @@ test('python convergence tracker passes --self-test and renders SVG + Markdown h
   assert.match(fs.readFileSync(svg, 'utf8'), /<svg[\s\S]*<polyline/);
   assert.match(fs.readFileSync(md, 'utf8'), /CONVERGED \(>= 90\)/);
 });
+
+test('hyperframes scaffold locks shot frames and palette into index.html', () => {
+  const shot = (index, start, duration, hex) => ({ index, start, end: start + duration, duration,
+    frames: Math.round(duration * 30), motionLabel: 'moving', motion: 0.5, brightness: 0.5, lab: [50, 0, 0],
+    palette: [{ hex, weight: 0.7, lab: [50, 0, 0] }, { hex: '#ffffff', weight: 0.3, lab: [100, 0, 0] }] });
+  const analysis = { source: 'ref.mp4', width: 640, height: 360, fps: 30, duration: 3.5, cuts: [2],
+    shots: [shot(1, 0, 2, '#ff0000'), shot(2, 2, 1.5, '#0000ff')], beats: [], bpm: null, cutsOnBeat: 0, generator: 'test' };
+  const out = path.join(dir, 'hyperframes');
+  assert.deepEqual(scaffold(analysis, dir, out, { target: 'hyperframes' }), ['index.html', '.gitignore']);
+  const html = fs.readFileSync(path.join(out, 'index.html'), 'utf8');
+  const attrs = [...html.matchAll(/data-start-frame="(\d+)" data-duration-frames="(\d+)"/g)].map((m) => [Number(m[1]), Number(m[2])]);
+  assert.deepEqual(attrs, [[0, 60], [60, 45]]);
+  assert.match(html, /data-total-frames="105"/);
+  assert.match(html, /--palette-1: #ff0000;/);
+  assert.match(html, /gsap\.timeline/);
+  assert.match(html, /duration: 2\.000000/);
+  assert.match(html, /duration: 1\.500000/);
+});

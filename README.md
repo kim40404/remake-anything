@@ -289,7 +289,7 @@ remake-anything init <video> [-o <project-dir>] [--threshold <0..1>]
 remake-anything analyze <video> [-o <analysis-dir>] [--threshold 0.3]
 
 # 3. Scaffold Remotion TSX workspace from an existing analysis directory
-remake-anything scaffold <analysis-dir> [-o <project-dir>]
+remake-anything scaffold <analysis-dir> [-o <project-dir>] [--target remotion|hyperframes]
 
 # 4. Score a candidate render against the reference (writes score.json + score.html when -o is set)
 remake-anything score <reference> <candidate> [-o <report-dir>] [--min <0..100>] [--video <compare.mp4>]
@@ -309,6 +309,7 @@ remake-anything mcp
 | Flag / Env | Applicable Commands | Default | Description |
 |---|---|---|---|
 | `-o <path>` | `init`, `analyze`, `scaffold`, `score`, `compare` | Derived from input | Output directory (for projects/reports) or output `.mp4` path (for `compare`). |
+| `--target <name>` | `init`, `scaffold` | `remotion` | Scaffold target: `remotion` (typed TSX project) or `hyperframes` (single `index.html` with a GSAP timeline locked to the same shot frames and palette). |
 | `--threshold <num>` | `init`, `analyze` | `0.3` | FFmpeg scene-cut sensitivity (`0.0`–`1.0`). Lower values detect subtler cuts (`0.18`–`0.25`). |
 | `--min <score>` | `score` | *unset* | Minimum passing composite score (`0`–`100`). Exits with code `1` if `score < min`. |
 | `--video [path]` | `score` | `compare.mp4` | Also render a side-by-side comparison video alongside scoring. |
