@@ -34,7 +34,7 @@
     "prepack": "npm run build"
   },
   "devDependencies": {
-    "@types/node": "^18.19.80",
+    "@types/node": "^25.9.13",
     "typescript": "^5.8.3"
   },
   "engines": {
